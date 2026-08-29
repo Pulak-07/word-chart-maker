@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Chart Maker - Synonyms & Antonyms</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Times+New+Roman&display=swap');
+        
+        body {
+            background-color: #f3f4f6;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* Print/Export Styles */
+        .export-container {
+            font-family: "Times New Roman", "SutonnyMJ", serif;
+            width: 210mm;
+            padding: 0.1in;
+            background: white;
+            margin: auto;
+            border: 1px solid #ddd;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        th, td {
+            border: 1px solid black;
+            padding: 4px;
+            text-align: left;
+            word-wrap: break-word;
+            font-size: 14px;
+        }
+
+        .bangla-font {
+            font-family: "SutonnyMJ", "Kalpurush", sans-serif;
+        }
+
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 2s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-blue-700">Word Chart Maker</h1>
+            <p class="text-gray-600">Synonyms and Antonyms Organizer with Gemini AI</p>
+        </header>
+
+        <!-- Input Form -->
+        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Word</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="wordInput" class="w-full border rounded p-2 focus:ring-2 focus:ring-blue-400 outline-none" placeholder="e.g. Beautiful">
+                        <button onclick="getGeminiSuggestion()" id="geminiBtn" class="bg-purple-600 text-white px-3 py-2 rounded hover:bg-purple-700 transition flex items-center gap-1">
+                            <span>Gemini</span>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Part of Speech</label>
+                    <input type="text" id="posInput" class="w-full border rounded p-2 focus:ring-2 focus:ring-blue-400 outline-none" placeholder="e.g. adj.">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Bangla Meaning</label>
+                    <input type="text" id="meaningInput" class="w-full border rounded p-2 focus:ring-2 focus:ring-blue-400 outline-none" placeholder="উদা: সুন্দর">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Synonyms</label>
+                    <input type="text" id="synonymInput" class="w-full border rounded p-2 focus:ring-2 focus:ring-blue-400 outline-none" placeholder="e.g. Lovely, Pretty">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Antonyms</label>
+                    <input type="text" id="antonymInput" class="w-full border rounded p-2 focus:ring-2 focus:ring-blue-400 outline-none" placeholder="e.g. Ugly, Awful">
+                </div>
+                <div class="flex items-end">
+                    <button onclick="addWord()" class="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 font-bold transition">Save / Update Word</button>
+                </div>
+            </div>
+            <div id="aiLoading" class="hidden mt-2 text-sm text-purple-600">
+                <span class="loading-spinner"></span> Gemini is thinking...
+            </div>
+        </div>
+
+        <!-- Search and Global Controls -->
+        <div class="bg-white p-4 rounded-lg shadow-sm mb-4 border border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="relative w-full md:w-96">
+                <input type="text" id="searchInput" oninput="renderTable()" placeholder="Auto search words..." class="w-full border rounded-full py-2 px-10 focus:ring-2 focus:ring-blue-400 outline-none">
+                <span class="absolute left-3 top-2.5 text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </span>
+            </div>
+            <div class="flex gap-2 w-full md:w-auto">
+                <button onclick="exportToWord()" class="flex-1 md:flex-none bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition shadow-sm">Export to Word</button>
+                <button onclick="clearAll()" class="bg-red-50 text-red-600 px-4 py-2 rounded-lg hover:bg-red-100 transition border border-red-200">Clear All</button>
+            </div>
+        </div>
+
+        <!-- Preview Table -->
+        <div class="overflow-x-auto bg-white rounded-lg shadow-lg border border-gray-200">
+            <table class="min-w-full" id="mainTable">
+                <thead class="bg-gray-50 text-gray-700 uppercase text-xs font-semibold">
+                    <tr>
+                        <th class="w-12 text-center p-3 border-b">SL</th>
+                        <th class="p-3 border-b">Synonyms</th>
+                        <th class="p-3 border-b">Word (POS) & Meaning</th>
+                        <th class="p-3 border-b">Antonyms</th>
+                        <th class="w-20 text-center border-b">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody" class="divide-y divide-gray-100">
+                    <!-- Dynamic Rows -->
+                </tbody>
+            </table>
+            <div id="noDataMessage" class="hidden p-8 text-center text-gray-500">
+                No words found.
+            </div>
+        </div>
+        <p class="mt-2 text-xs text-gray-400 italic">* Suggestion results from Gemini are auto-saved. Everything is auto-sorted A-Z.</p>
+    </div>
+
+    <!-- Hidden Export Container -->
+    <div id="exportWrapper" style="display:none;">
+        <div class="export-container">
+            <h2 style="text-align: center; margin-bottom: 20px; font-size: 24px; color: #1d4ed8;">Synonyms and Antonyms</h2>
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid black;">
+                <thead>
+                    <tr style="background-color: #f3f4f6;">
+                        <th style="border: 1px solid black; padding: 6px; width: 40px; text-align: center;">SL</th>
+                        <th style="border: 1px solid black; padding: 6px;">Synonyms</th>
+                        <th style="border: 1px solid black; padding: 6px;">Word (POS) & Meaning</th>
+                        <th style="border: 1px solid black; padding: 6px;">Antonyms</th>
+                    </tr>
+                </thead>
+                <tbody id="exportTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let wordData = JSON.parse(localStorage.getItem('wordChartData')) || [];
+        const apiKey = ""; 
+
+        function renderTable() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            
+            // Auto Sort A-Z
+            wordData.sort((a, b) => a.word.toLowerCase().localeCompare(b.word.toLowerCase()));
+            localStorage.setItem('wordChartData', JSON.stringify(wordData));
+
+            const tbody = document.getElementById('tableBody');
+            const exportTbody = document.getElementById('exportTableBody');
+            const noDataMsg = document.getElementById('noDataMessage');
+            
+            tbody.innerHTML = '';
+            exportTbody.innerHTML = '';
+
+            const filteredData = wordData.filter(item => 
+                item.word.toLowerCase().includes(query) ||
+                item.meaning.toLowerCase().includes(query)
+            );
+
+            if (filteredData.length === 0) noDataMsg.classList.remove('hidden');
+            else noDataMsg.classList.add('hidden');
+
+            filteredData.forEach((item, index) => {
+                const sl = index + 1;
+                const row = document.createElement('tr');
+                row.className = "hover:bg-blue-50 transition";
+                row.innerHTML = `
+                    <td class="text-center p-3 text-gray-500">${sl}</td>
+                    <td class="p-3">${item.synonyms}</td>
+                    <td class="p-3 font-serif">
+                        <span class="font-bold text-blue-900 text-lg">${item.word}</span> 
+                        <span class="text-xs italic bg-gray-100 px-1 rounded">(${item.pos})</span><br>
+                        <span class="text-blue-700 text-sm bangla-font font-semibold">${item.meaning}</span>
+                    </td>
+                    <td class="p-3">${item.antonyms}</td>
+                    <td class="text-center p-3">
+                        <button onclick="editRow('${item.word}')" class="text-blue-500 mr-2 hover:underline">Edit</button>
+                        <button onclick="deleteRow('${item.word}')" class="text-red-500 hover:underline">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+
+                const exportRow = `
+                    <tr>
+                        <td style="border: 1px solid black; padding: 6px; text-align: center;">${sl}</td>
+                        <td style="border: 1px solid black; padding: 6px;">${item.synonyms}</td>
+                        <td style="border: 1px solid black; padding: 6px;">
+                            <b>${item.word}</b> <i>(${item.pos})</i><br>
+                            <span style="color: #1e40af;">${item.meaning}</span>
+                        </td>
+                        <td style="border: 1px solid black; padding: 6px;">${item.antonyms}</td>
+                    </tr>
+                `;
+                exportTbody.innerHTML += exportRow;
+            });
+        }
+
+        function addWord() {
+            const word = document.getElementById('wordInput').value.trim();
+            const pos = document.getElementById('posInput').value.trim();
+            const meaning = document.getElementById('meaningInput').value.trim();
+            const synonyms = document.getElementById('synonymInput').value.trim();
+            const antonyms = document.getElementById('antonymInput').value.trim();
+
+            if (!word) return;
+
+            const existingIndex = wordData.findIndex(item => item.word.toLowerCase() === word.toLowerCase());
+
+            if (existingIndex > -1) {
+                wordData[existingIndex] = { word, pos, meaning, synonyms, antonyms };
+            } else {
+                wordData.push({ word, pos, meaning, synonyms, antonyms });
+            }
+            
+            // Clear inputs
+            ['wordInput', 'posInput', 'meaningInput', 'synonymInput', 'antonymInput'].forEach(id => document.getElementById(id).value = '');
+            
+            renderTable();
+            document.getElementById('wordInput').focus();
+        }
+
+        function editRow(word) {
+            const item = wordData.find(i => i.word === word);
+            if (item) {
+                document.getElementById('wordInput').value = item.word;
+                document.getElementById('posInput').value = item.pos;
+                document.getElementById('meaningInput').value = item.meaning;
+                document.getElementById('synonymInput').value = item.synonyms;
+                document.getElementById('antonymInput').value = item.antonyms;
+                document.getElementById('wordInput').focus();
+            }
+        }
+
+        async function getGeminiSuggestion() {
+            const word = document.getElementById('wordInput').value.trim();
+            if (!word) return;
+            const loader = document.getElementById('aiLoading');
+            loader.classList.remove('hidden');
+            
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `Word: ${word}` }] }],
+                        systemInstruction: { parts: [{ text: `Provide 3 synonyms, 3 antonyms, short POS, and Bangla meaning for the word. Return JSON: {"synonyms": "...", "antonyms": "...", "pos": "...", "meaning": "..."}` }] },
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                });
+                const result = await response.json();
+                const data = JSON.parse(result.candidates[0].content.parts[0].text);
+                
+                // Set input values
+                document.getElementById('posInput').value = data.pos || '';
+                document.getElementById('meaningInput').value = data.meaning || '';
+                document.getElementById('synonymInput').value = data.synonyms || '';
+                document.getElementById('antonymInput').value = data.antonyms || '';
+
+                // AUTO SAVE after AI suggestion
+                addWord();
+
+            } catch (e) { 
+                console.error(e); 
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+        function deleteRow(wordToDelete) {
+            wordData = wordData.filter(item => item.word !== wordToDelete);
+            renderTable();
+        }
+
+        function clearAll() {
+            if(confirm("Clear all?")) { wordData = []; renderTable(); }
+        }
+
+        function exportToWord() {
+            const content = document.getElementById('exportWrapper').innerHTML;
+            const sourceHtml = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><style>@page { size: A4; margin: 0.1in; } body { font-family: 'Times New Roman', serif; } table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid black; padding: 6px; font-size: 10pt; }</style></head><body>" + content + "</body></html>";
+            const fileDownload = document.createElement("a");
+            fileDownload.href = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(sourceHtml);
+            fileDownload.download = 'Word_Chart.doc';
+            fileDownload.click();
+        }
+
+        window.onload = renderTable;
+    </script>
+</body>
+</html>
